@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Live</title>
+  <!-- CSP stricte : aucun code distant, tout est embarque en local -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; img-src 'self' data:; media-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' ws://127.0.0.1:8787 wss://127.0.0.1:8787 http://127.0.0.1:8787 wss://live-signaling.contactweb71.workers.dev https://live-signaling.contactweb71.workers.dev stun: turn: turns:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- PWA : installable + reveil par push web (iPhone/Android navigateur) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0e0f11">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Live">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">
+      <span class="emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5C19 5 12 15 11 27L8 59h48l-3-32C52 15 45 5 32 5Z" fill="currentColor"/><path d="M32 20c-8 0-14 6-14 14 0 4 2 8 5 11l9-3 9 3c3-3 5-7 5-11 0-8-6-14-14-14Z" fill="#0e0f11"/><circle cx="26" cy="33" r="2.6" fill="#ff2f2f"/><circle cx="38" cy="33" r="2.6" fill="#ff2f2f"/></svg></span>
+      Live
+    </div>
+    <div id="netDot" class="netdot off" title="Etat de la connexion">
+      <span class="dot"></span><span id="netLabel">hors ligne</span>
+    </div>
+    <button id="settingsBtn" class="iconbtn" aria-label="Reglages" title="Reglages">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <!-- ============ ECRAN D'ACTIVATION (licence) ============ -->
+  <section id="licenceView" class="lock hidden">
+    <div class="lock-card">
+      <h2>Activer Live</h2>
+      <p class="muted small">Live est une appli payante. Envoie ta reference apres ton paiement, tu recevras un code de deverrouillage.</p>
+
+      <h3>Ta reference</h3>
+      <div id="refValue" class="ref-value mono">-</div>
+      <button id="copyRefBtn" class="btn ghost">Copier ma reference</button>
+
+      <h3>Code de deverrouillage</h3>
+      <input id="codeInput" class="input" type="text" placeholder="Colle ton code ici" autocomplete="off">
+      <button id="unlockBtn" class="btn">Deverrouiller</button>
+      <div id="unlockResult" class="result"></div>
+
+      <p class="muted small restore">Deja active sur un autre telephone ?
+        <button id="importLicBtn" class="linkbtn">Restaurer une sauvegarde</button>
+      </p>
+    </div>
+    <div class="footer">
+      <span id="versionLock" class="version">Live v1</span>
+    </div>
+  </section>
+
+  <!-- ============ ECRAN VERROU (code PIN) ============ -->
+  <section id="lockView" class="lock-screen hidden">
+    <div class="lock-inner">
+      <div class="lock-emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5C19 5 12 15 11 27L8 59h48l-3-32C52 15 45 5 32 5Z" fill="currentColor"/><path d="M32 20c-8 0-14 6-14 14 0 4 2 8 5 11l9-3 9 3c3-3 5-7 5-11 0-8-6-14-14-14Z" fill="#0e0f11"/><circle cx="26" cy="33" r="2.6" fill="#ff2f2f"/><circle cx="38" cy="33" r="2.6" fill="#ff2f2f"/></svg></div>
+      <h2 id="lockTitle">Code</h2>
+      <p id="lockMsg" class="muted small">Entre ton code pour ouvrir Live.</p>
+      <div id="pinDots" class="pin-dots"></div>
+      <div id="keypad" class="keypad">
+        <button class="key" data-d="1">1</button>
+        <button class="key" data-d="2">2</button>
+        <button class="key" data-d="3">3</button>
+        <button class="key" data-d="4">4</button>
+        <button class="key" data-d="5">5</button>
+        <button class="key" data-d="6">6</button>
+        <button class="key" data-d="7">7</button>
+        <button class="key" data-d="8">8</button>
+        <button class="key" data-d="9">9</button>
+        <button class="key key-ghost" id="lockCancelKey">×</button>
+        <button class="key" data-d="0">0</button>
+        <button class="key key-back" data-back="1">⌫</button>
+      </div>
+      <button id="lockBioBtn" class="btn ghost lock-bio hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11c0 4-1 6.5-2 8"/><path d="M8.5 6.5A6 6 0 0 1 18 11c0 1.5 0 3-.3 4.5"/><path d="M6 9a6 6 0 0 1 .6-2.6"/><path d="M12 11c0 5-1 7-1.5 8.5"/><path d="M15 12c0 3.5-.6 5.6-1.2 7.2"/><path d="M3.8 15A14 14 0 0 0 3.5 12 8.5 8.5 0 0 1 12 3.5c1.2 0 2.4.2 3.4.7"/></svg>
+        Deverrouiller par empreinte
+      </button>
+    </div>
+  </section>
+
+  <!-- ============ ECRAN ACCUEIL : onglets facon Telegram ============ -->
+  <main id="homeView" class="hidden">
+    <div class="tabpages">
+      <!-- Onglet Echanges -->
+      <section id="tabChats" class="tabpage">
+        <div class="searchbar">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+          <input id="searchInput" type="text" placeholder="Rechercher" autocomplete="off">
+        </div>
+        <ul id="relationsList" class="convlist"></ul>
+      </section>
+
+      <!-- Onglet Contacts -->
+      <section id="tabContacts" class="tabpage hidden">
+        <ul id="contactsList" class="convlist"></ul>
+      </section>
+
+    </div>
+
+    <!-- Bouton flottant : nouveau contact -->
+    <button id="fabAdd" class="fab" aria-label="Nouveau contact" title="Ajouter un contact">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18 10l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+    </button>
+
+    <!-- Barre d'onglets du bas -->
+    <nav class="tabbar">
+      <button class="tab active" data-tab="chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg>
+        <span>Echanges</span>
+      </button>
+      <button class="tab" data-tab="contacts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <span>Contacts</span>
+      </button>
+      <button class="tab panic" data-tab="panic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.5 1.8 18a1.5 1.5 0 0 0 1.3 2.2h17.8a1.5 1.5 0 0 0 1.3-2.2L13.7 3.5a1.5 1.5 0 0 0-2.6 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <span>Panique</span>
+      </button>
+    </nav>
+  </main>
+
+  <!-- ============ ECRAN REGLAGES (ouvert par ⚙) ============ -->
+  <section id="settingsView" class="settings-view hidden">
+    <div class="chat-head">
+      <button id="settingsBackBtn" class="iconbtn" aria-label="Retour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="chat-peer"><div class="chat-name">Reglages</div></div>
+    </div>
+    <div class="settings-body">
+      <h3>Mon identite</h3>
+      <div class="myavatar-row">
+        <span id="myAvatar" class="avatar">-</span>
+        <button id="changeMyAvatarBtn" class="btn ghost">Changer mon avatar</button>
+      </div>
+      <div class="row">
+        <select id="identitySelect" class="select" aria-label="Choisir l'identite"></select>
+        <button id="newIdentityBtn" class="btn ghost" title="Nouvelle identite">+ Identite</button>
+        <button id="renameBtn" class="btn ghost">Renommer</button>
+      </div>
+      <p class="ident-line">
+        <span id="myName" class="name">-</span>
+        <span class="mono small" id="myFingerprint">-</span>
+      </p>
+
+      <h3>Apparence</h3>
+      <p class="muted small">Couleur de l'appli.</p>
+      <div id="themeSwatches" class="theme-swatches"></div>
+      <p class="muted small">Couleur du logo (en haut a gauche).</p>
+      <div class="logocolor-row">
+        <input type="color" id="logoColorInput" value="#ffd400" aria-label="Couleur du logo">
+        <span class="logocolor-preview">Live</span>
+        <button id="logoColorReset" class="btn ghost">Suivre l'appli</button>
+      </div>
+      <p class="muted small">Couleur du fond. Fonce = mode sombre, clair = mode jour (le texte et les cartes s'adaptent).</p>
+      <div class="logocolor-row">
+        <input type="color" id="bgColorInput" value="#0e0f11" aria-label="Couleur du fond">
+        <button id="bgColorReset" class="btn ghost">Fond par defaut</button>
+      </div>
+
+      <h3>Mon Skredcode</h3>
+      <p class="muted small">Fais-le scanner (ou partage le lien) pour qu'on t'ajoute. Il ne contient que tes cles publiques.</p>
+      <div id="qrBox" class="qr-box"></div>
+      <div id="myToken" class="token mono small"></div>
+      <button id="copyBtn" class="btn">Copier mon Skredcode</button>
+
+      <h3>Securite</h3>
+      <p class="muted small">Un code a l'ouverture protege tes conversations si on te prend le telephone.</p>
+      <button id="lockToggleBtn" class="btn ghost">Activer le code</button>
+      <button id="bioToggleBtn" class="btn ghost hidden">Activer le deverrouillage par empreinte</button>
+
+      <div id="notifSection" class="hidden">
+        <h3>Notifications</h3>
+        <p class="muted small">Pour etre reveille a l'arrivee d'un message quand l'appli est fermee. Sur iPhone, ajoute d'abord Live a l'ecran d'accueil.</p>
+        <button id="notifToggleBtn" class="btn ghost">Activer les notifications</button>
+        <p id="notifHint" class="muted small"></p>
+      </div>
+
+      <div class="footer"><span id="versionHome" class="version">Live v1</span></div>
+    </div>
+  </section>
+
+  <!-- ============ FEUILLE : ajouter un contact ============ -->
+  <div id="addSheet" class="sheet hidden">
+    <div class="sheet-panel">
+      <div class="sheet-title">Ajouter un contact</div>
+      <p class="muted small">Scanne le QR de la personne, ou colle son Skredcode.</p>
+      <button id="scanBtn" class="btn scan-cta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+        Scanner le QR
+      </button>
+      <div class="or-sep muted small">ou colle le code</div>
+      <textarea id="inviteInput" class="input" rows="3" placeholder="LIVE1:..."></textarea>
+      <button id="addBtn" class="btn">Ajouter</button>
+      <div id="addResult" class="result"></div>
+      <button id="addCancelBtn" class="sheet-btn cancel">Fermer</button>
+    </div>
+  </div>
+
+  <!-- ============ ECRAN CONVERSATION ============ -->
+  <section id="chatView" class="chat hidden">
+    <div class="chat-head">
+      <button id="backBtn" class="iconbtn" aria-label="Retour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div id="chatAvatar" class="avatar chat-avatar">-</div>
+      <div class="chat-peer">
+        <div id="chatName" class="chat-name">-</div>
+        <div id="chatStatus" class="chat-status mono small">-</div>
+      </div>
+      <button id="connectBtn" class="btn danger small-btn">Se connecter</button>
+      <button id="deleteContactBtn" class="iconbtn" aria-label="Options" title="Options">
+        <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>
+    </div>
+    <div id="chatFingerprint" class="chat-fp mono small muted"></div>
+    <div class="chat-eph">
+      <span class="eph-ico" aria-hidden="true">⏱</span>
+      <span id="ephLabel" class="eph-label">Messages ephemeres : off</span>
+      <button id="ephBtn" class="eph-btn">Changer</button>
+    </div>
+    <div id="messages" class="messages"></div>
+    <div class="composer">
+      <button id="attachBtn" class="iconbtn attach" aria-label="Envoyer un fichier" title="Photo ou fichier" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11l-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg>
+      </button>
+      <input id="fileInput" type="file" class="hidden" accept="*/*">
+      <input id="msgInput" class="msg-input" type="text" placeholder="Message..." autocomplete="off" disabled>
+      <button id="micBtn" class="iconbtn mic" aria-label="Message vocal" title="Message vocal" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
+      </button>
+      <button id="sendBtn" class="iconbtn send-btn" aria-label="Envoyer" disabled>
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l13 2-13 2z"/></svg>
+      </button>
+      <!-- Barre d'enregistrement vocal (recouvre le composer pendant l'enregistrement) -->
+      <div id="recBar" class="rec-bar hidden">
+        <button id="recCancel" class="iconbtn rec-cancel" aria-label="Annuler l'enregistrement" title="Annuler">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+        </button>
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span id="recTime" class="rec-time mono">0:00</span>
+        <span class="rec-hint muted small">Enregistrement...</span>
+        <button id="recSend" class="iconbtn send-btn" aria-label="Envoyer le message vocal" title="Envoyer">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 20l18-8L3 4v6l13 2-13 2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PANNEAU VENDEUR (cache) ============ -->
+  <section id="vendorPanel" class="lock hidden">
+    <div class="lock-card">
+      <h2>Mode vendeur</h2>
+      <p class="muted small">Genere les codes de deverrouillage. Ta cle privee reste chiffree sur cet appareil, jamais dans le code.</p>
+      <div id="vendorBody"></div>
+      <button id="vendorCloseBtn" class="btn ghost">Fermer</button>
+    </div>
+  </section>
+
+  <!-- Menu d'options d'une conversation (corbeille) -->
+  <div id="convMenu" class="sheet hidden">
+    <div class="sheet-panel">
+      <div class="sheet-title" id="convMenuName">Conversation</div>
+      <button id="sheetAvatarBtn" class="sheet-btn">Changer l'avatar du contact</button>
+      <button id="sheetClearBtn" class="sheet-btn">Effacer la conversation</button>
+      <button id="sheetDeleteBtn" class="sheet-btn danger">Supprimer le contact</button>
+      <button id="sheetCancelBtn" class="sheet-btn cancel">Annuler</button>
+    </div>
+  </div>
+
+  <!-- Selecteur d'avatar (emoji predefini OU photo) -->
+  <div id="avatarSheet" class="sheet hidden">
+    <div class="sheet-panel">
+      <div class="sheet-title" id="avatarSheetTitle">Choisir un avatar</div>
+      <div id="emojiGrid" class="emoji-grid"></div>
+      <div class="avatar-actions">
+        <button id="avatarPhotoBtn" class="btn">Choisir une photo</button>
+        <button id="avatarRemoveBtn" class="btn ghost">Retirer l'avatar</button>
+        <button id="avatarCancelBtn" class="sheet-btn cancel">Annuler</button>
+      </div>
+    </div>
+  </div>
+  <input id="avatarFileInput" type="file" class="hidden" accept="image/*">
+
+  <!-- Scanner de QR (camera arriere) -->
+  <div id="scanOverlay" class="scan-overlay hidden">
+    <video id="scanVideo" class="scan-video" muted playsinline></video>
+    <canvas id="scanCanvas" class="hidden"></canvas>
+    <div class="scan-mask"><div class="scan-frame"></div></div>
+    <div id="scanHint" class="scan-hint mono small">Vise le QR code...</div>
+    <button id="scanCloseBtn" class="btn ghost scan-close">Annuler</button>
+  </div>
+
+  <!-- Visionneuse d'image plein ecran -->
+  <div id="imgViewer" class="imgviewer hidden">
+    <img id="imgViewerImg" alt="">
+    <a id="imgViewerSave" class="imgviewer-save" download>Enregistrer</a>
+  </div>
+
+  <div id="flash" class="flash"></div>
+
+  <!-- Libs embarquees en local -->
+  <script src="vendor/sodium.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/jsqr.js"></script>
+  <!-- Code Live -->
+  <script src="js/crypto.js"></script>
+  <script src="js/prefs.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/vault.js"></script>
+  <script src="js/blobs.js"></script>
+  <script src="js/licence.js"></script>
+  <script src="js/lock.js"></script>
+  <script src="js/biometric.js"></script>
+  <script src="js/skredcode.js"></script>
+  <script src="js/relations.js"></script>
+  <script src="js/qr.js"></script>
+  <script src="js/qrscan.js"></script>
+  <script src="js/signaling.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/push.js"></script>
+  <script src="js/vendeur.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
