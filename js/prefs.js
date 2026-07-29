@@ -11,14 +11,14 @@ const LivePrefs = (() => {
   // couleur du texte pose SUR l'accent (lisibilite).
   const THEMES = {
     jaune:  { nom: "Jaune",  accent: "#ffd400", deep: "#d9b300", on: "#101012" },
-    bleu:   { nom: "Bleu",   accent: "#3d8bff", deep: "#2f6fd0", on: "#ffffff" },
+    bleu:   { nom: "Bleu",   accent: "#3390ec", deep: "#2476be", on: "#ffffff" },
     vert:   { nom: "Vert",   accent: "#22c55e", deep: "#16a34a", on: "#06210f" },
     violet: { nom: "Violet", accent: "#a06bff", deep: "#8148e6", on: "#ffffff" },
     rose:   { nom: "Rose",   accent: "#ff4d8d", deep: "#e02f70", on: "#ffffff" },
     cyan:   { nom: "Cyan",   accent: "#22d3ee", deep: "#06b6d4", on: "#062a30" },
     orange: { nom: "Orange", accent: "#ff7a1a", deep: "#e5620a", on: "#1a0c02" },
   };
-  const DEFAULT = { theme: "jaune", logoColor: null, bg: null };
+  const DEFAULT = { theme: "bleu", logoColor: null, bg: null };
   // Variables de surface surchargees par la couleur de fond (pour pouvoir les
   // remettre a zero = retour au design beton par defaut).
   const SURFACE_VARS = ["--bg","--bg2","--concrete","--concrete-2","--elev","--bar",

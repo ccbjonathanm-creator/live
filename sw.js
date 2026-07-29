@@ -11,13 +11,14 @@
 // Ce SW ne tourne QUE dans le navigateur / la PWA. Dans l'APK Android (Capacitor)
 // le reveil passe par FCM natif, pas par ici.
 
-const CACHE = "live-v1";
+const CACHE = "live-v8";
 
 // Coeur de l'appli a garder pour un lancement hors-ligne. Le reste (au besoin)
 // est mis en cache au vol lors du premier chargement reseau reussi.
 const SHELL = [
   ".",
   "index.html",
+  "garde-style.js",
   "css/style.css",
   "vendor/sodium.js",
   "vendor/qrcode.js",
@@ -42,6 +43,8 @@ const SHELL = [
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "icons/live-ui-premium-v1.png",
+  "icons/live-emotes-premium-v1.png",
 ];
 
 self.addEventListener("install", (e) => {
@@ -76,7 +79,7 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match("index.html")))
+      .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match("index.html") : Response.error())))
   );
 });
 

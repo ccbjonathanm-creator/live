@@ -520,11 +520,13 @@ const Live = (() => {
     rels.forEach((r) => {
       const last = LiveModel.lastMessage(r.id);
       let preview = "Pas encore de message";
+      let time = "";
       if (last) {
         const body = last.kind === "file"
           ? "📎 " + truncate(last.name || "fichier", 30)
           : truncate(last.text, 40);
         preview = (last.dir === "out" ? "Toi : " : "") + body;
+        time = fmtTime(last.ts);
       }
       const nm = r.peerName || "(sans nom)";
       const li = document.createElement("li");
@@ -534,6 +536,7 @@ const Live = (() => {
         `<div class="convmain">` +
           `<div class="convtop">` +
             `<strong>${escapeHtml(nm)}</strong> ` +
+            `<span class="convtime">${escapeHtml(time)}</span>` +
             `<span class="badge ${r.state}">${r.state === "active" ? "connecte" : "hors ligne"}</span>` +
           `</div>` +
           `<div class="convprev muted">${escapeHtml(preview)}</div>` +
@@ -701,6 +704,9 @@ const Live = (() => {
       b.title = t.nom;
       b.setAttribute("aria-label", "Theme " + t.nom);
       b.style.setProperty("background-color", t.accent); // CSSOM (CSP ok)
+      const label = document.createElement("span");
+      label.textContent = t.nom;
+      b.appendChild(label);
       b.addEventListener("click", () => {
         LivePrefs.setTheme(key);
         buildThemeSwatches();
@@ -716,25 +722,28 @@ const Live = (() => {
   }
   // Cale le selecteur de fond sur la couleur choisie (ou le fond par defaut).
   function refreshBgColorInput() {
-    $("bgColorInput").value = LivePrefs.get().bg || "#0e0f11";
+    $("bgColorInput").value = LivePrefs.get().bg || "#0e1621";
   }
 
   // ---------- Avatars (local : le mien + un par contact) ----------
   const AVATAR_EMOJIS = [
-    "😀","😎","🥸","🤖","👽","🐱","🐶","🦊","🐼","🦁","🐯","🐸",
-    "🐵","🦄","🐺","🦉","🌵","🌸","🔥","⚡","💀","👻","🎧","🎮",
-    "⚽","🚀","🛸","🎸","🍀","🌙","⭐","👑",
+    "🌙","🦊","🎧","😎",
+    "🤖","👽","🐼","🦁",
+    "🌵","🔥","⚡","💀",
+    "🚀","⭐","👑","🥷",
   ];
+  const AVATAR_EMOTE_INDEX = Object.fromEntries(AVATAR_EMOJIS.map((e, i) => [e, i]));
   let avatarTarget = null; // { mode:'me'|'contact', relId? }
 
   function buildEmojiGrid() {
     const grid = $("emojiGrid");
     grid.innerHTML = "";
-    AVATAR_EMOJIS.forEach((e) => {
+    AVATAR_EMOJIS.forEach((e, i) => {
       const b = document.createElement("button");
-      b.className = "emoji-cell";
+      b.className = "emoji-cell premium-emote";
       b.type = "button";
       b.textContent = e;
+      setPremiumEmotePosition(b, i);
       b.addEventListener("click", () => applyAvatar({ t: "e", v: e }));
       grid.appendChild(b);
     });
@@ -1366,8 +1375,10 @@ const Live = (() => {
   // par l'attribut src (autorise par la CSP img-src 'self' data:).
   function fillAvatar(el, avatar, name) {
     if (!el) return;
-    el.classList.remove("has-img", "emoji");
+    el.classList.remove("has-img", "emoji", "premium-emote");
     el.style.removeProperty("--h");
+    el.style.removeProperty("--emote-x");
+    el.style.removeProperty("--emote-y");
     el.textContent = "";
     if (avatar && avatar.t === "i" && avatar.v) {
       el.classList.add("has-img");
@@ -1377,10 +1388,22 @@ const Live = (() => {
     } else if (avatar && avatar.t === "e" && avatar.v) {
       el.classList.add("emoji");
       el.textContent = avatar.v;
+      const idx = AVATAR_EMOTE_INDEX[avatar.v];
+      if (Number.isInteger(idx)) {
+        el.classList.add("premium-emote");
+        setPremiumEmotePosition(el, idx);
+      }
     } else {
       el.textContent = monogram(name);
       el.style.setProperty("--h", avatarHue(name));
     }
+  }
+
+  function setPremiumEmotePosition(el, index) {
+    const col = index % 4;
+    const row = Math.floor(index / 4);
+    el.style.setProperty("--emote-x", (col * 100 / 3) + "%");
+    el.style.setProperty("--emote-y", (row * 100 / 3) + "%");
   }
 
   let flashTimer = null;

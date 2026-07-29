@@ -8,9 +8,12 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'none'; img-src 'self' data:; media-src 'self' blob: data:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' ws://127.0.0.1:8787 wss://127.0.0.1:8787 http://127.0.0.1:8787 wss://live-signaling.contactweb71.workers.dev https://live-signaling.contactweb71.workers.dev stun: turn: turns:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <link rel="stylesheet" href="css/style.css">
+  <!-- Garde-fou : verifie que les feuilles de style sont bien appliquees, et
+       les recharge sinon. Place apres les <link>, leur etat est alors definitif. -->
+  <script src="garde-style.js"></script>
   <!-- PWA : installable + reveil par push web (iPhone/Android navigateur) -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0e0f11">
+  <meta name="theme-color" content="#17212b">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,13 +23,20 @@
 <body>
   <header class="topbar">
     <div class="logo">
-      <span class="emblem" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 5C19 5 12 15 11 27L8 59h48l-3-32C52 15 45 5 32 5Z" fill="currentColor"/><path d="M32 20c-8 0-14 6-14 14 0 4 2 8 5 11l9-3 9 3c3-3 5-7 5-11 0-8-6-14-14-14Z" fill="#0e0f11"/><circle cx="26" cy="33" r="2.6" fill="#ff2f2f"/><circle cx="38" cy="33" r="2.6" fill="#ff2f2f"/></svg></span>
-      Live
+      <span class="emblem anonymous-emblem" aria-hidden="true">
+        <svg viewBox="0 0 64 64" fill="none">
+          <path class="anon-hood" d="M32 5C18.8 5 10.5 15.2 9 29L6 59h52l-3-30C53.5 15.2 45.2 5 32 5Z"/>
+          <path class="anon-mask" d="M32 15c-9.5 0-16 7-16 17.2 0 9 6.8 17.8 16 20.8 9.2-3 16-11.8 16-20.8C48 22 41.5 15 32 15Z"/>
+          <path class="anon-features" d="M21.5 29.5c3-2.5 6-2.4 8.2.2-3.2-.8-5.8-.5-8.2-.2Zm21 0c-3-2.5-6-2.4-8.2.2 3.2-.8 5.8-.5 8.2-.2ZM30 33.5l2 4 2-4m-11.5 7c3.5 1.8 6.7 2 9.5.3 2.8 1.7 6 1.5 9.5-.3-2.6 4.2-5.8 6.2-9.5 6.2s-6.9-2-9.5-6.2Z"/>
+          <path class="anon-smile" d="M24 37.5c2 1.4 4.7 1.8 8 .8 3.3 1 6 .6 8-.8"/>
+        </svg>
+      </span>
+      <span class="brand-copy"><strong>Live</strong><small>Messagerie</small></span>
     </div>
     <div id="netDot" class="netdot off" title="Etat de la connexion">
       <span class="dot"></span><span id="netLabel">hors ligne</span>
     </div>
-    <button id="settingsBtn" class="iconbtn" aria-label="Reglages" title="Reglages">
+    <button id="settingsBtn" class="iconbtn" aria-label="Réglages" title="Réglages">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
     </button>
   </header>
@@ -88,6 +98,16 @@
     <div class="tabpages">
       <!-- Onglet Echanges -->
       <section id="tabChats" class="tabpage">
+        <div class="home-intro">
+          <div>
+            <span class="eyebrow">CHIFFRÉ DE BOUT EN BOUT</span>
+            <h1>Discussions</h1>
+          </div>
+          <span class="privacy-chip" aria-label="Conversations privées">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            Privé
+          </span>
+        </div>
         <div class="searchbar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
           <input id="searchInput" type="text" placeholder="Rechercher" autocomplete="off">
@@ -97,6 +117,16 @@
 
       <!-- Onglet Contacts -->
       <section id="tabContacts" class="tabpage hidden">
+        <div class="home-intro">
+          <div>
+            <span class="eyebrow">CARNET LOCAL</span>
+            <h1>Contacts</h1>
+          </div>
+          <span class="privacy-chip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>
+            Local
+          </span>
+        </div>
         <ul id="contactsList" class="convlist"></ul>
       </section>
 
@@ -111,7 +141,7 @@
     <nav class="tabbar">
       <button class="tab active" data-tab="chats">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"/></svg>
-        <span>Echanges</span>
+        <span>Discussions</span>
       </button>
       <button class="tab" data-tab="contacts">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>
@@ -130,53 +160,65 @@
       <button id="settingsBackBtn" class="iconbtn" aria-label="Retour">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
       </button>
-      <div class="chat-peer"><div class="chat-name">Reglages</div></div>
+      <div class="chat-peer">
+        <div class="chat-name">Réglages</div>
+        <div class="chat-status">Paramètres et confidentialité</div>
+      </div>
     </div>
     <div class="settings-body">
-      <h3>Mon identite</h3>
+      <div class="settings-group identity-group">
+      <h3><span class="section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-7 8-7s8 2.8 8 7"/></svg></span>Mon identité</h3>
       <div class="myavatar-row">
         <span id="myAvatar" class="avatar">-</span>
         <button id="changeMyAvatarBtn" class="btn ghost">Changer mon avatar</button>
       </div>
       <div class="row">
-        <select id="identitySelect" class="select" aria-label="Choisir l'identite"></select>
-        <button id="newIdentityBtn" class="btn ghost" title="Nouvelle identite">+ Identite</button>
+        <select id="identitySelect" class="select" aria-label="Choisir l’identité"></select>
+        <button id="newIdentityBtn" class="btn ghost" title="Nouvelle identité">+ Identité</button>
         <button id="renameBtn" class="btn ghost">Renommer</button>
       </div>
       <p class="ident-line">
         <span id="myName" class="name">-</span>
         <span class="mono small" id="myFingerprint">-</span>
       </p>
+      </div>
 
-      <h3>Apparence</h3>
-      <p class="muted small">Couleur de l'appli.</p>
+      <div class="settings-group appearance-group">
+      <h3><span class="section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 0-3.6h-.8a1.5 1.5 0 0 1 0-3H15a6 6 0 0 0 0-12h-3Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="10" cy="6.8" r="1"/><circle cx="6.5" cy="14" r="1"/></svg></span>Apparence</h3>
+      <p class="muted small">Choisis la couleur principale de l’application.</p>
       <div id="themeSwatches" class="theme-swatches"></div>
-      <p class="muted small">Couleur du logo (en haut a gauche).</p>
+      <p class="field-label">Couleur du logo</p>
       <div class="logocolor-row">
         <input type="color" id="logoColorInput" value="#ffd400" aria-label="Couleur du logo">
         <span class="logocolor-preview">Live</span>
-        <button id="logoColorReset" class="btn ghost">Suivre l'appli</button>
+        <button id="logoColorReset" class="btn ghost">Suivre l’application</button>
       </div>
-      <p class="muted small">Couleur du fond. Fonce = mode sombre, clair = mode jour (le texte et les cartes s'adaptent).</p>
+      <p class="field-label">Ambiance du fond</p>
+      <p class="muted small">Un fond foncé ou clair, les textes et les cartes s’adaptent automatiquement.</p>
       <div class="logocolor-row">
-        <input type="color" id="bgColorInput" value="#0e0f11" aria-label="Couleur du fond">
-        <button id="bgColorReset" class="btn ghost">Fond par defaut</button>
+        <input type="color" id="bgColorInput" value="#090b12" aria-label="Couleur du fond">
+        <button id="bgColorReset" class="btn ghost">Fond par défaut</button>
+      </div>
       </div>
 
-      <h3>Mon Skredcode</h3>
-      <p class="muted small">Fais-le scanner (ou partage le lien) pour qu'on t'ajoute. Il ne contient que tes cles publiques.</p>
+      <div class="settings-group code-group">
+      <h3><span class="section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM19 14h2M19 18v3M14 19h3v2"/></svg></span>Mon Skredcode</h3>
+      <p class="muted small">Fais-le scanner ou partage le lien pour être ajouté. Il ne contient que tes clés publiques.</p>
       <div id="qrBox" class="qr-box"></div>
       <div id="myToken" class="token mono small"></div>
       <button id="copyBtn" class="btn">Copier mon Skredcode</button>
+      </div>
 
-      <h3>Securite</h3>
-      <p class="muted small">Un code a l'ouverture protege tes conversations si on te prend le telephone.</p>
+      <div class="settings-group security-group">
+      <h3><span class="section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><rect x="8.5" y="10" width="7" height="6" rx="1.5"/><path d="M10 10V8.8a2 2 0 0 1 4 0V10"/></svg></span>Sécurité</h3>
+      <p class="muted small">Un code à l’ouverture protège tes conversations si on te prend le téléphone.</p>
       <button id="lockToggleBtn" class="btn ghost">Activer le code</button>
-      <button id="bioToggleBtn" class="btn ghost hidden">Activer le deverrouillage par empreinte</button>
+      <button id="bioToggleBtn" class="btn ghost hidden">Activer le déverrouillage par empreinte</button>
+      </div>
 
-      <div id="notifSection" class="hidden">
-        <h3>Notifications</h3>
-        <p class="muted small">Pour etre reveille a l'arrivee d'un message quand l'appli est fermee. Sur iPhone, ajoute d'abord Live a l'ecran d'accueil.</p>
+      <div id="notifSection" class="settings-group notifications-group hidden">
+        <h3><span class="section-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span>Notifications</h3>
+        <p class="muted small">Sois averti à l’arrivée d’un message même lorsque l’application est fermée. Sur iPhone, ajoute d’abord Live à l’écran d’accueil.</p>
         <button id="notifToggleBtn" class="btn ghost">Activer les notifications</button>
         <p id="notifHint" class="muted small"></p>
       </div>
@@ -220,8 +262,8 @@
     </div>
     <div id="chatFingerprint" class="chat-fp mono small muted"></div>
     <div class="chat-eph">
-      <span class="eph-ico" aria-hidden="true">⏱</span>
-      <span id="ephLabel" class="eph-label">Messages ephemeres : off</span>
+      <span class="eph-ico" aria-hidden="true">◷</span>
+      <span id="ephLabel" class="eph-label">Messages éphémères : off</span>
       <button id="ephBtn" class="eph-btn">Changer</button>
     </div>
     <div id="messages" class="messages"></div>
@@ -266,9 +308,18 @@
   <div id="convMenu" class="sheet hidden">
     <div class="sheet-panel">
       <div class="sheet-title" id="convMenuName">Conversation</div>
-      <button id="sheetAvatarBtn" class="sheet-btn">Changer l'avatar du contact</button>
-      <button id="sheetClearBtn" class="sheet-btn">Effacer la conversation</button>
-      <button id="sheetDeleteBtn" class="sheet-btn danger">Supprimer le contact</button>
+      <button id="sheetAvatarBtn" class="sheet-btn">
+        <span class="sheet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.3-6 7.5-6s6.7 2 7.5 6"/><path d="m17 4 3 3M18.5 2.5l3 3"/></svg></span>
+        <span class="sheet-action-copy"><strong>Modifier l’avatar</strong><small>Personnaliser ce contact</small></span>
+      </button>
+      <button id="sheetClearBtn" class="sheet-btn">
+        <span class="sheet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/><path d="M10 11v5M14 11v5"/></svg></span>
+        <span class="sheet-action-copy"><strong>Effacer la conversation</strong><small>Supprimer tous les messages de cet appareil</small></span>
+      </button>
+      <button id="sheetDeleteBtn" class="sheet-btn danger">
+        <span class="sheet-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.7-3.5 2.5-5 5.5-5 1.1 0 2 .2 2.8.6M15 15l5 5M20 15l-5 5"/></svg></span>
+        <span class="sheet-action-copy"><strong>Supprimer le contact</strong><small>Retirer le contact et son historique</small></span>
+      </button>
       <button id="sheetCancelBtn" class="sheet-btn cancel">Annuler</button>
     </div>
   </div>
